@@ -1,5 +1,11 @@
 # Changelog Leervo
 
+## v0.56 beta — 2 december 2026
+- Leg vaste CSS-tokens vast voor kleuren, typografie, witruimte, afgeronde hoeken, beweging en lagen.
+- Herstel de vier verschillende accentkleuren in Dag, Nacht en Kerst.
+- Maak de contrastwaarden van tekstaccenten en primaire knoppen inzichtelijk.
+- Gebruik de gedeelde tokens alvast voor knoppen, kaarten, invoervelden, actieve navigatie en focusranden.
+
 ## v0.55 beta — 2 december 2026
 - Verwijder de vaste Quiz Rush-vraag en de quizknop uit het menu.
 - Toon in lessen en gedeelde lessen alleen uitleg en voorbeelden.
