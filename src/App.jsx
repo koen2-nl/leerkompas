@@ -16,7 +16,7 @@ const initialCards = []
 const pagePaths = { home: '/', subjects: '/lessen', publicLessons: '/openbare-lessen', study: '/flashcards', vocabulary: '/woordenlijsten', create: '/les-maken', break: '/pauze', games: '/minigames', progress: '/resultaten', planning: '/planning', admin: '/beheer', settings: '/instellingen' }
 const pathPages = Object.fromEntries(Object.entries(pagePaths).map(([page, path]) => [path, page]))
 const pageFromPath = pathname => {
-  const path = pathname.replace(/\\/+$/, '') || '/'
+  const path = pathname.replace(/\/+$/, '') || '/'
   return path === '/minigames/quiz' ? 'games' : pathPages[path] || 'home'
 }
 const mergeChangelogEntries = databaseEntries => {
