@@ -538,7 +538,7 @@ function App() {
     setSettingsBusy(false);
     if(error)setSettingsMessage(error.message);else{setAdminReason('');setSettingsMessage('Je aanvraag is ingediend en wacht op beoordeling.');loadAdminApplication();}
   };
-  const title = ({home:profile?.username ? `${greeting}, ${profile.username}!` : `${greeting}!`,subjects:'Lessen',publicLessons:'Lessen',study:'Flashcards',vocabulary:'Woordenlijsten',create:'Les maken',games:'Minigames',quiz:'Quiz',progress:'Jouw voortgang',planning:'Mijn planning',admin:'Beheer',settings:'Instellingen',break:'Even klaar met leren?'})[page]
+  const title = ({home:profile?.username ? `${greeting}, ${profile.username}!` : `${greeting}!`,subjects:'Lessen',publicLessons:'Lessen',study:'Flashcards',vocabulary:'Woordenlijsten',create:'Les maken',games:'Minigames',progress:'Jouw voortgang',planning:'Mijn planning',admin:'Beheer',settings:'Instellingen',break:'Even klaar met leren?'})[page]
   return <div className={`app ${themeMode === 'christmas' ? 'christmas-theme winter-theme' : ''} ${dark ? 'dark' : ''}`} data-accent={accent}>
     {themeMode === 'christmas' && <div className="christmas-scene" aria-hidden="true">
       <div className="christmas-lights">
