@@ -2,39 +2,56 @@
 
 **Leren op jouw manier.**
 
-Website: [https://leervo.nl](https://leervo.nl) Een moderne, speelse en responsive leeromgeving voor vakken, flashcards, quizzen en studieplanning.
+Website: [https://leervo.nl](https://leervo.nl)
 
-## Snel starten
+Leervo is een Nederlandstalige leeromgeving met persoonlijke vakken, flashcards, leeslessen, planning en ontspannende pauzepuzzels.
+
+## Lokaal starten
 
 ```bash
 npm install
 npm run dev
 ```
 
-Maak een productiebuild met `npm run build`.
+Maak een productiebuild met:
 
-## In deze eerste demo
+```bash
+npm run build
+```
 
-- Dashboard met widgets en studie-overzicht
-- Vakken beheren en doorzoeken
-- Eigen flashcards toevoegen, bekijken, oefenen en verwijderen\n- Flashcards in bulk importeren vanuit CSV (vak, vraag, antwoord; komma, puntkomma of tab als scheidingsteken)
-- Vakken, flashcards en instellingen lokaal bewaren in de browser
-- Flashcards om begrippen te oefenen
-- Quiz Rush-vraag met feedback
-- Game-overzicht, voortgang en planning
-- Donker thema en vier accentkleuren
-- Responsive navigatie voor mobiel en desktop
+## Wat zit erin?
 
-## Belangrijk
+- Overzicht met je volgende stap en je leerdoel.
+- Persoonlijke lesbibliotheek en openbare leeslessen.
+- Leeslessen met uitleg en voorbeelden. De website toont geen vaste oefenvragen of Quiz Rush-vragen.
+- Persoonlijke flashcards die je zelf toevoegt of importeert via CSV.
+- Woordenlijsten maken vanuit tekst, Word-bestanden of foto's.
+- Planning en voortgang.
+- Een aparte pauzepagina met Sudoku, Memory en het Woord van de dag.
+- Dag-, nacht- en Kerstweergave en vier accentkleuren.
+- Desktopnavigatie en mobiele onderbalk.
 
-Dit is een front-end demonstratie zonder accounts of cloudopslag. Vakken, flashcards en instellingen worden lokaal in de browser bewaard; er is nog geen synchronisatie tussen apparaten. Zie [docs/PROJECT.md](docs/PROJECT.md) voor de architectuur, beperkingen en vervolgstappen.
+Persoonlijke flashcards blijven vraag-en-antwoordkaarten die je zelf beheert. De pauzepuzzels zijn ontspanningsspellen en geen lesquizzen.
 
-## Accounts en cloudopslag
+## Accounts en synchronisatie
 
-De Supabase-authenticatie en cloudsynchronisatie zijn voorbereid. Maak een Supabase-project, voer `supabase/schema.sql` uit en configureer `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` (de publieke anon/publishable key) als omgevingsvariabelen. Kopieer `.env.example` naar `.env.local` voor lokaal gebruik. Stel in Supabase de site-URL en redirect-URL's in voor e-mailbevestiging en Google OAuth. Gebruik nooit de `service_role`-sleutel in de browser of in GitHub.
+Leervo gebruikt Supabase voor aanmelden, profielgegevens en het synchroniseren van persoonlijke leerdata. Configureer daarvoor deze omgevingsvariabelen:
 
-Zie [docs/PROJECT.md](docs/PROJECT.md) voor de installatie en beveiligingsregels.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY` (de publieke anon-/publishable key)
+
+Kopieer `.env.example` naar `.env.local` voor lokaal gebruik. Stel de publieke site-URL en redirect-URL's in bij Supabase Authentication. Gebruik nooit de `service_role`-sleutel in de frontend, repository of Vercel-clientvariabelen.
+
+Zie [docs/PROJECT.md](docs/PROJECT.md) voor de projectarchitectuur en installatie.
+
+## Lokale opslag
+
+Thema-instellingen, voorkeuren, persoonlijke woordenlijsten en bepaalde spelvoortgang worden in de browser bewaard. Persoonlijke vakken, flashcards, planning en leerdata worden bij een ingelogd account via de bestaande Supabase-synchronisatie bewaard.
+
+## Reviewmodus
+
+De reviewmodus uit PR #59 is bedoeld voor een afzonderlijke previewbranch. De productie-entrypoint in `src/main.jsx` start de normale `AuthGate`; voeg de reviewstub niet toe aan de productiebuild.
 
 ## Technologie
 
-React, Vite, Lucide React en Supabase.
+React 18, Vite 6, Supabase JS, Lucide React, Mammoth en Tesseract.js.
