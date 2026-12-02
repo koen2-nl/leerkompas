@@ -12,14 +12,14 @@ Deze tokens zijn de gedeelde basis voor nieuwe UI en voor het stap voor stap aan
 
 ## Accentcontrast
 
-Onderstaande waarden zijn berekend met de WCAG-contrastformule. Ze vergelijken de accenttekst met het hoofdoppervlak per thema en witte knoptekst met de primaire knopkleur. Alle getoonde combinaties halen 4,5:1 voor gewone tekst.
+Onderstaande waarden zijn berekend met de WCAG-contrastformule. Ze vergelijken de accenttekst met het hoofdoppervlak per thema en witte knoptekst met de primaire knopkleur. De achtergronden zijn Dag `#f8fafc`, Nacht `#202a36`, Kerst dag `#fffdf8` en Kerst nacht `#252d28`. Alle getoonde combinaties halen 4,5:1 voor gewone tekst.
 
 | Thema | Accent | Accenttekst / oppervlak | Witte knoptekst / knop |
 |---|---|---:|---:|
-| Dag | Violet | 5,65:1 | 6,08:1 |
-| Dag | Blauw | 5,03:1 | 5,42:1 |
-| Dag | Groen | 5,03:1 | 5,42:1 |
-| Dag | Koraal | 5,22:1 | 5,62:1 |
+| Dag | Violet | 5,81:1 | 6,08:1 |
+| Dag | Blauw | 5,18:1 | 5,42:1 |
+| Dag | Groen | 5,18:1 | 5,42:1 |
+| Dag | Koraal | 5,37:1 | 5,62:1 |
 | Nacht | Violet | 6,96:1 | 5,75:1 |
 | Nacht | Blauw | 7,77:1 | 5,42:1 |
 | Nacht | Groen | 8,14:1 | 5,42:1 |
