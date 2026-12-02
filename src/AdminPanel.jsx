@@ -1,65 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, RefreshCw, ShieldCheck, Users, BookOpen, RotateCcw, Trash2, Plus, X, Gamepad2, BookOpenCheck, ChevronLeft, Sparkles, Search, LayoutDashboard, Upload, LoaderCircle, FileText } from 'lucide-react'
-import mammoth from 'mammoth'
-import { recognize } from 'tesseract.js'
+import { Check, RefreshCw, ShieldCheck, Users, BookOpen, RotateCcw, Trash2, Plus, X, BookOpenCheck, ChevronLeft, Search, LayoutDashboard, Upload, LoaderCircle, FileText } from 'lucide-react'
 import { supabase } from './auth/supabase.js'
 
-const blankQuestion = () => ({ type: 'multiple_choice', question: '', answer: '', explanation: '', options: '' })
-const empty = { title: '', subject: 'Algemeen', topic: '', level: 'Alle niveaus', targetClass: '', targetSchool: '', difficulty: 'Basis', description: '', mode: 'normal', questions: [blankQuestion()] }
-
-
-const cleanSourceLine = value => value.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()
-const chapterLine = /^(?:lektion|leçon|lesson|les|hoofdstuk|kapitel|chapter|unit|eenheid|paragraaf)\s*\d+\b.*$/i
-const languageLine = /^(?:nederlands|duits|engels|frans|spaans|latijn|italiaans|deutsch|english|français|español|latin|vocabulary|wortschatz|begrippen|woordenlijst)(?:\s*[-–—/]\s*(?:nederlands|duits|engels|frans|spaans|deutsch|english|français|español))?$/i
-function glossaryPairs(source, instruction) {
-  const requested = (instruction.match(/(?:lektion|leçon|lesson|les|hoofdstuk|kapitel|chapter|unit)\s*\d+/i)||[])[0]?.toLocaleLowerCase('nl-NL')
-  let section='', active=!requested
-  const pairs=[]
-  for (const raw of source.split(/\r?\n/)) {
-    const line=cleanSourceLine(raw)
-    if(!line) continue
-    if(chapterLine.test(line)){section=line;active=!requested||line.toLocaleLowerCase('nl-NL').includes(requested);continue}
-    if(languageLine.test(line)) continue
-    if(!active||line.length>180||/^pagina\s+\d+/i.test(line)||/^\d+$/.test(line))continue
-    const match=line.match(/^(.{1,75}?)\s*(?::|\t|\s+[–—-]\s+|\s{2,})\s*(.{2,})$/)
-    if(!match) continue
-    const term=match[1].replace(/[;,.]$/,'').replace(/\s+/g,' ').trim(), meaning=match[2].replace(/\s+/g,' ').trim()
-    if(!term||!meaning||term.length>75||languageLine.test(term)||chapterLine.test(term))continue
-    if(/^(?:deutsch|english|français|español|nederlands)\s*[-–—/]\s*/i.test(term))continue
-    pairs.push({term,meaning,section})
-  }
-  const seen=new Set()
-  return pairs.filter(pair=>{const key=pair.term.toLocaleLowerCase('nl-NL');if(seen.has(key))return false;seen.add(key);return true}).slice(0,100)
-}
-
-function questionsFromContent(content) {
-  const questions = (content?.sections || []).flatMap(section => section.questions || [])
-  if (!questions.length) return [blankQuestion()]
-  return questions.map(q => {
-    const type = q.type === 'open' || q.type === 'true_false' ? q.type : 'multiple_choice'
-    const options = type === 'true_false' ? '' : (q.options || []).join('\n')
-    const answer = type === 'multiple_choice' ? (q.options || [])[q.answer] || '' : type === 'true_false' ? ((q.answer === 0 || q.answer === 'Waar') ? 'Waar' : 'Niet waar') : (q.answer || '')
-    return { type, question: q.q || q.question || '', answer, explanation: q.feedback || q.explanation || '', options }
-  })
-}
+const blankSection = () => ({ title: '', explanation: '', example: '' })
+const empty = { title: '', subject: 'Algemeen', topic: '', level: 'Alle niveaus', targetClass: '', targetSchool: '', difficulty: 'Basis', description: '', sections: [blankSection()] }
+const MAX_LESSON_UPLOAD_BYTES = 10 * 1024 * 1024
 
 function buildContent(form) {
-  const questions = form.questions.map(q => {
-    if (q.type === 'multiple_choice') {
-      const options = q.options.split('\n').map(value => value.trim()).filter(Boolean)
-      if (!options.includes(q.answer.trim())) options.push(q.answer.trim())
-      return { type: q.type, q: q.question.trim(), options, answer: options.indexOf(q.answer.trim()), feedback: q.explanation.trim() }
-    }
-    if (q.type === 'true_false') return { type: q.type, q: q.question.trim(), options: ['Waar', 'Niet waar'], answer: q.answer === 'Waar' ? 0 : 1, feedback: q.explanation.trim() }
-    return { type: q.type, q: q.question.trim(), answer: q.answer.trim(), feedback: q.explanation.trim() }
-  })
-  return { mode: form.mode || 'normal', sections: [{ title: form.topic.trim() || form.title.trim(), explanation: form.description.trim(), example: '', questions }] }
+  return {
+    sections: form.sections
+      .map((section, index) => ({
+        title: section.title.trim() || form.topic.trim() || form.title.trim() || 'Onderdeel ' + (index + 1),
+        explanation: section.explanation.trim(),
+        example: section.example.trim()
+      }))
+      .filter(section => section.explanation || section.example)
+  }
 }
 
 export default function AdminPanel({ canManageUsers = false, canReviewLessons = false }) {
   const [users,setUsers]=useState([]), [lessons,setLessons]=useState([]), [applications,setApplications]=useState([])
   const [form,setForm]=useState(empty), [editId,setEditId]=useState(null), [email,setEmail]=useState(''), [creatorStep,setCreatorStep]=useState('choice')
-  const [sourceBusy,setSourceBusy]=useState(false), [sourceInstruction,setSourceInstruction]=useState(''), [sourceLanguage,setSourceLanguage]=useState('nld+eng'), [sourceFileName,setSourceFileName]=useState(''), [sourceStatus,setSourceStatus]=useState('')
+  const [sourceBusy,setSourceBusy]=useState(false), [sourceLanguage,setSourceLanguage]=useState('nld+eng'), [sourceFileName,setSourceFileName]=useState(''), [sourceStatus,setSourceStatus]=useState('')
   const [activeTab,setActiveTab]=useState(canManageUsers?'overview':'lessons'), [userQuery,setUserQuery]=useState(''), [lessonQuery,setLessonQuery]=useState('')
   const filteredUsers=users.filter(user=>(user.email||'').toLowerCase().includes(userQuery.toLowerCase()))
   const filteredLessons=lessons.filter(lesson=>[lesson.title,lesson.subject,lesson.topic,lesson.level].some(value=>(value||'').toLowerCase().includes(lessonQuery.toLowerCase())))
@@ -86,8 +48,8 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
   const changeRole=async(user,role)=>{setBusy(true);setError('');setNotice('');const {error:e}=await supabase.rpc('admin_set_user_role',{p_user_id:user.user_id,p_role:role});setBusy(false);if(e){setError(e.message);load()}else{setNotice('Role bijgewerkt voor '+(user.email||'de gebruiker')+'.');load()}}
   const save=async e=>{
     e.preventDefault()
-    if(!form.questions.length || form.questions.some(q=>!q.question.trim() || !q.answer.trim() || (q.type==='multiple_choice' && !q.options.split('\n').some(option=>option.trim())))){
-      setError('Vul bij iedere vraag de vraag en het antwoord in. Voeg bij meerkeuze ook antwoordopties toe.');return
+    if(!form.sections.some(section=>section.explanation.trim() || section.example.trim())){
+      setError('Voeg minimaal één onderdeel met uitleg of een voorbeeld toe.');return
     }
     setBusy(true);setError('')
     const payload={title:form.title.trim(),subject:form.subject.trim(),topic:form.topic.trim(),level:form.level,target_class:form.targetClass.trim(),target_school:form.targetSchool.trim(),difficulty:form.difficulty,description:form.description.trim(),content:buildContent(form),...(editId?{}:{is_public:false,publish_status:'private'})}
@@ -95,32 +57,77 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
     setBusy(false);if(result.error)setError(result.error.message);else{setNotice(editId?'Les bijgewerkt.':'Privéles aangemaakt en toegevoegd aan je persoonlijke lesbibliotheek.');setForm(empty);setEditId(null);setCreatorStep('choice');load()}
   }
   const edit=l=>{
+    const sections=(l.content?.sections||[]).map(section=>({
+      title:section.title||'',
+      explanation:section.explanation||'',
+      example:section.example||''
+    }))
     setEditId(l.id)
-    setForm({title:l.title||'',subject:l.subject||'',topic:l.topic||'',level:l.level||'Alle niveaus',targetClass:l.target_class||'',targetSchool:l.target_school||'',difficulty:l.difficulty||'Basis',description:l.description||'',mode:l.content?.mode||'normal',questions:questionsFromContent(l.content||{})});setCreatorStep('builder')
+    setForm({
+      title:l.title||'',
+      subject:l.subject||'',
+      topic:l.topic||'',
+      level:l.level||'Alle niveaus',
+      targetClass:l.target_class||'',
+      targetSchool:l.target_school||'',
+      difficulty:l.difficulty||'Basis',
+      description:l.description||'',
+      sections:sections.length?sections:[{title:l.topic||'',explanation:l.description||'',example:''}]
+    })
+    setCreatorStep('builder')
   }
   const remove=async l=>{if(!window.confirm('Les '+l.title+' verwijderen?'))return;const {error:e}=await supabase.from('lesson_catalog').delete().eq('id',l.id);if(e)setError(e.message);else{setNotice('Les verwijderd.');load()}}
   const importLessonSource=async file=>{
     if(!file)return
+    if(file.size>MAX_LESSON_UPLOAD_BYTES){setError('Dit bestand is groter dan 10 MB. Kies een kleiner bestand.');return}
     setSourceBusy(true);setError('');setSourceStatus('Bestand lezen…');setSourceFileName(file.name)
     try{
       let text=''
       const lower=file.name.toLowerCase()
-      if(lower.endsWith('.docx')){const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});text=result.value}
-      else if(lower.endsWith('.txt'))text=await file.text()
-      else if(file.type.startsWith('image/')){setSourceStatus('Tekst op de afbeelding herkennen…');const result=await recognize(file,sourceLanguage,{logger:m=>{if(m.status==='recognizing text')setSourceStatus('Tekst herkennen… '+Math.round((m.progress||0)*100)+'%')}});text=result.data.text}
-      else throw new Error('Kies een DOCX-, TXT-, JPG-, PNG- of WEBP-bestand.')
-      const pairs=glossaryPairs(text,sourceInstruction)
-      if(!pairs.length)throw new Error('Ik vond geen duidelijke woord-begripparen. Gebruik bijvoorbeeld “Wort : woord” of “Wort — betekenis”, en geef eventueel een hoofdstukopdracht.')
-      const generated=pairs.map(pair=>({type:'open',question:'Wat betekent '+pair.term+'?',answer:pair.meaning,explanation:[pair.section,sourceFileName].filter(Boolean).join(' · '),options:''}))
-      setForm(current=>({...current,questions:[...(current.questions.length===1&&!current.questions[0].question.trim()&&!current.questions[0].answer.trim()?[]:current.questions),...generated]}))
-      if(!form.title.trim())setForm(current=>({...current,title:file.name.replace(/\\.[^.]+$/,'').replace(/[_-]+/g,' ')}))
-      setSourceStatus(pairs.length+' begrippen met betekenis gevonden. Controleer en verbeter de vragen hieronder.')
-    }catch(e){setError(e?.message||'Het bestand kon niet worden verwerkt.');setSourceStatus('')}
-    finally{setSourceBusy(false)}
+      if(lower.endsWith('.docx')){
+        const mammothModule=await import('mammoth')
+        const mammoth=mammothModule.default||mammothModule
+        const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})
+        text=result.value
+      }else if(lower.endsWith('.txt')){
+        text=await file.text()
+      }else if(['image/jpeg','image/png','image/webp'].includes(file.type)){
+        const {createWorker}=await import('tesseract.js')
+        const worker=await createWorker(sourceLanguage,1,{
+          logger:message=>{
+            if(message.status==='recognizing text')setSourceStatus('Tekst herkennen… '+Math.round((message.progress||0)*100)+'%')
+            else if(message.status==='loading language traineddata')setSourceStatus('Taalherkenning laden…')
+          }
+        })
+        try{
+          const result=await worker.recognize(file)
+          text=result.data.text
+        }finally{
+          await worker.terminate()
+        }
+      }else{
+        throw new Error('Kies een DOCX-, TXT-, JPG-, PNG- of WEBP-bestand.')
+      }
+      const extracted=text.trim()
+      if(!extracted)throw new Error('Er is geen leesbare tekst gevonden. Probeer een ander bestand of typ de uitleg zelf.')
+      setForm(current=>({
+        ...current,
+        sections:current.sections.map((section,index)=>index===0
+          ? {...section,explanation:[section.explanation.trim(),extracted].filter(Boolean).join('\n\n')}
+          : section)
+      }))
+      if(!form.title.trim())setForm(current=>({...current,title:file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}))
+      setSourceStatus('Tekst toegevoegd aan het eerste uitlegonderdeel. Controleer en verbeter de tekst hieronder.')
+    }catch(error){
+      setError(error?.message||'Dit bestand kon niet worden verwerkt. Probeer een ander bestand.')
+      setSourceStatus('')
+    }finally{
+      setSourceBusy(false)
+    }
   }
-  const updateQuestion=(index,patch)=>setForm(current=>({...current,questions:current.questions.map((q,i)=>i===index?{...q,...patch}:q)}))
+  const updateSection=(index,patch)=>setForm(current=>({...current,sections:current.sections.map((section,i)=>i===index?{...section,...patch}:section)}))
   const cancelEdit=()=>{setEditId(null);setForm(empty);setCreatorStep('choice')}
-  const startCreating=mode=>{setForm({...empty,mode});setEditId(null);setCreatorStep('builder');setError('');setNotice('')}
+  const startCreating=()=>{setForm({...empty,sections:[blankSection()]});setEditId(null);setCreatorStep('builder');setError('');setNotice('')}
   return <div className="admin-page">
     <div className="admin-heading"><div><span className="panel-kicker">LEERVO · LESSTUDIO</span><h2>{canManageUsers?'Beheerderspaneel':'Mijn lesstudio'}</h2><p>Maak, deel en beheer lesmateriaal. Privélessen zijn alleen zichtbaar voor jou en via jouw deellink.</p></div><button className="soft-btn" onClick={load} disabled={loading}><RefreshCw size={15}/> {loading?'Laden…':'Vernieuwen'}</button></div>
     {canManageUsers&&<div className="admin-overview-grid">
