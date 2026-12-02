@@ -1,5 +1,11 @@
 # Changelog Leervo
 
+## v0.55 beta — 2 december 2026
+- Verwijder de vaste Quiz Rush-vraag en de quizknop uit het menu.
+- Toon in lessen en gedeelde lessen alleen uitleg en voorbeelden.
+- Maak nieuwe lessen met leesonderdelen in plaats van oefenvragen.
+- Behoud persoonlijke flashcards en de ontspannende puzzels op de pauzepagina.
+
 ## v0.54 beta — 27 november 2026
 - Voeg op het Overzicht de kaart **Jouw volgende stap** toe met een actie op basis van je vakken, flashcards en planning.
 - Maak **Begin met leren** de duidelijke hoofdactie en voeg een eerste actie toe voor een lege leerplek.
