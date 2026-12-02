@@ -277,3 +277,26 @@
   border-color: var(--lv-accent-button);
   color: #fff;
 }
+
+/* Winter night has its own higher-specificity navigation state. */
+.app.christmas-theme.dark[data-accent] .nav-item.active {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme.dark[data-accent] .nav-item.active svg {
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme[data-accent] .primary-btn:hover:not(:disabled),
+.app.christmas-theme[data-accent] .banner-btn:hover {
+  background: var(--lv-accent-button);
+  filter: brightness(.92);
+}
+.app .panel,
+.app .modal {
+  border-radius: var(--lv-radius-panel);
+}
+.app .stats-grid,
+.app .dashboard-grid,
+.app .games-grid {
+  gap: var(--lv-space-3);
+}
