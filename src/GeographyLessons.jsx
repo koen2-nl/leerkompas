@@ -6,15 +6,15 @@ function normalizeLesson(row) {
   const sections = (row.content?.sections || []).map(section => ({
     title: section.title || row.topic || 'Onderdeel',
     icon: Compass,
-    explanation: section.explanation || '',
-    example: section.example || ''
+    explanation: String(section.explanation || ''),
+    example: String(section.example || '')
   })).filter(section => section.explanation.trim() || section.example.trim())
 
-  if (!sections.length && row.description?.trim()) {
+  if (!sections.length && String(row.description || '').trim()) {
     sections.push({
       title: row.topic || 'Uitleg',
       icon: Compass,
-      explanation: row.description.trim(),
+      explanation: String(row.description).trim(),
       example: ''
     })
   }
