@@ -1214,3 +1214,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .mobile-bottom-nav{padding-left:4px;padding-right:4px}
   .mobile-bottom-nav button{font-size:8px}
 }
+
+/* Leeslessen: uitlegblokken in plaats van vraagkaarten */
+.admin-content-sections{display:grid;gap:12px;margin:18px 0}
+.admin-content-sections-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.admin-content-sections-heading>div{display:grid;gap:4px}
+.admin-content-sections-heading strong{font-size:12px;color:var(--ink)}
+.admin-content-sections-heading small{font-size:10px;color:var(--muted);line-height:1.5}
+.admin-lesson-section-card{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.admin-lesson-section-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-lesson-section-card-top strong{font-size:11px;color:var(--ink)}
+.admin-remove-section{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);cursor:pointer}
+.admin-remove-section:hover{border-color:var(--accent);color:var(--accent)}
+.admin-lesson-section-card textarea{min-height:84px;resize:vertical}
+.app .games-empty-state{max-width:760px;display:grid;justify-items:start;gap:12px;padding:clamp(20px,4vw,30px)}
+.app .games-empty-state h2{margin:0;font-size:clamp(19px,2.4vw,25px)}
+.app .games-empty-state p{max-width:620px;margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+.app .games-empty-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:8px}
+@media(max-width:560px){
+  .admin-content-sections-heading{align-items:flex-start;flex-direction:column}
+  .admin-content-sections-heading button{width:100%;justify-content:center}
+  .app .games-empty-actions{width:100%;flex-direction:column}
+  .app .games-empty-actions button{width:100%;justify-content:center}
+}

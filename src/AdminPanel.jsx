@@ -1,65 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, RefreshCw, ShieldCheck, Users, BookOpen, RotateCcw, Trash2, Plus, X, Gamepad2, BookOpenCheck, ChevronLeft, Sparkles, Search, LayoutDashboard, Upload, LoaderCircle, FileText } from 'lucide-react'
-import mammoth from 'mammoth'
-import { recognize } from 'tesseract.js'
+import { Check, RefreshCw, ShieldCheck, Users, BookOpen, RotateCcw, Trash2, Plus, X, BookOpenCheck, ChevronLeft, Search, LayoutDashboard, Upload, LoaderCircle, FileText } from 'lucide-react'
 import { supabase } from './auth/supabase.js'
 
-const blankQuestion = () => ({ type: 'multiple_choice', question: '', answer: '', explanation: '', options: '' })
-const empty = { title: '', subject: 'Algemeen', topic: '', level: 'Alle niveaus', targetClass: '', targetSchool: '', difficulty: 'Basis', description: '', mode: 'normal', questions: [blankQuestion()] }
-
-
-const cleanSourceLine = value => value.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()
-const chapterLine = /^(?:lektion|leçon|lesson|les|hoofdstuk|kapitel|chapter|unit|eenheid|paragraaf)\s*\d+\b.*$/i
-const languageLine = /^(?:nederlands|duits|engels|frans|spaans|latijn|italiaans|deutsch|english|français|español|latin|vocabulary|wortschatz|begrippen|woordenlijst)(?:\s*[-–—/]\s*(?:nederlands|duits|engels|frans|spaans|deutsch|english|français|español))?$/i
-function glossaryPairs(source, instruction) {
-  const requested = (instruction.match(/(?:lektion|leçon|lesson|les|hoofdstuk|kapitel|chapter|unit)\s*\d+/i)||[])[0]?.toLocaleLowerCase('nl-NL')
-  let section='', active=!requested
-  const pairs=[]
-  for (const raw of source.split(/\r?\n/)) {
-    const line=cleanSourceLine(raw)
-    if(!line) continue
-    if(chapterLine.test(line)){section=line;active=!requested||line.toLocaleLowerCase('nl-NL').includes(requested);continue}
-    if(languageLine.test(line)) continue
-    if(!active||line.length>180||/^pagina\s+\d+/i.test(line)||/^\d+$/.test(line))continue
-    const match=line.match(/^(.{1,75}?)\s*(?::|\t|\s+[–—-]\s+|\s{2,})\s*(.{2,})$/)
-    if(!match) continue
-    const term=match[1].replace(/[;,.]$/,'').replace(/\s+/g,' ').trim(), meaning=match[2].replace(/\s+/g,' ').trim()
-    if(!term||!meaning||term.length>75||languageLine.test(term)||chapterLine.test(term))continue
-    if(/^(?:deutsch|english|français|español|nederlands)\s*[-–—/]\s*/i.test(term))continue
-    pairs.push({term,meaning,section})
-  }
-  const seen=new Set()
-  return pairs.filter(pair=>{const key=pair.term.toLocaleLowerCase('nl-NL');if(seen.has(key))return false;seen.add(key);return true}).slice(0,100)
-}
-
-function questionsFromContent(content) {
-  const questions = (content?.sections || []).flatMap(section => section.questions || [])
-  if (!questions.length) return [blankQuestion()]
-  return questions.map(q => {
-    const type = q.type === 'open' || q.type === 'true_false' ? q.type : 'multiple_choice'
-    const options = type === 'true_false' ? '' : (q.options || []).join('\n')
-    const answer = type === 'multiple_choice' ? (q.options || [])[q.answer] || '' : type === 'true_false' ? ((q.answer === 0 || q.answer === 'Waar') ? 'Waar' : 'Niet waar') : (q.answer || '')
-    return { type, question: q.q || q.question || '', answer, explanation: q.feedback || q.explanation || '', options }
-  })
-}
+const blankSection = () => ({ title: '', explanation: '', example: '' })
+const empty = { title: '', subject: 'Algemeen', topic: '', level: 'Alle niveaus', targetClass: '', targetSchool: '', difficulty: 'Basis', description: '', sections: [blankSection()] }
+const MAX_LESSON_UPLOAD_BYTES = 10 * 1024 * 1024
 
 function buildContent(form) {
-  const questions = form.questions.map(q => {
-    if (q.type === 'multiple_choice') {
-      const options = q.options.split('\n').map(value => value.trim()).filter(Boolean)
-      if (!options.includes(q.answer.trim())) options.push(q.answer.trim())
-      return { type: q.type, q: q.question.trim(), options, answer: options.indexOf(q.answer.trim()), feedback: q.explanation.trim() }
-    }
-    if (q.type === 'true_false') return { type: q.type, q: q.question.trim(), options: ['Waar', 'Niet waar'], answer: q.answer === 'Waar' ? 0 : 1, feedback: q.explanation.trim() }
-    return { type: q.type, q: q.question.trim(), answer: q.answer.trim(), feedback: q.explanation.trim() }
-  })
-  return { mode: form.mode || 'normal', sections: [{ title: form.topic.trim() || form.title.trim(), explanation: form.description.trim(), example: '', questions }] }
+  return {
+    sections: form.sections
+      .map((section, index) => ({
+        title: section.title.trim() || form.topic.trim() || form.title.trim() || 'Onderdeel ' + (index + 1),
+        explanation: section.explanation.trim(),
+        example: section.example.trim()
+      }))
+      .filter(section => section.explanation || section.example)
+  }
 }
 
 export default function AdminPanel({ canManageUsers = false, canReviewLessons = false }) {
   const [users,setUsers]=useState([]), [lessons,setLessons]=useState([]), [applications,setApplications]=useState([])
   const [form,setForm]=useState(empty), [editId,setEditId]=useState(null), [email,setEmail]=useState(''), [creatorStep,setCreatorStep]=useState('choice')
-  const [sourceBusy,setSourceBusy]=useState(false), [sourceInstruction,setSourceInstruction]=useState(''), [sourceLanguage,setSourceLanguage]=useState('nld+eng'), [sourceFileName,setSourceFileName]=useState(''), [sourceStatus,setSourceStatus]=useState('')
+  const [sourceBusy,setSourceBusy]=useState(false), [sourceLanguage,setSourceLanguage]=useState('nld+eng'), [sourceFileName,setSourceFileName]=useState(''), [sourceStatus,setSourceStatus]=useState('')
   const [activeTab,setActiveTab]=useState(canManageUsers?'overview':'lessons'), [userQuery,setUserQuery]=useState(''), [lessonQuery,setLessonQuery]=useState('')
   const filteredUsers=users.filter(user=>(user.email||'').toLowerCase().includes(userQuery.toLowerCase()))
   const filteredLessons=lessons.filter(lesson=>[lesson.title,lesson.subject,lesson.topic,lesson.level].some(value=>(value||'').toLowerCase().includes(lessonQuery.toLowerCase())))
@@ -86,8 +48,8 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
   const changeRole=async(user,role)=>{setBusy(true);setError('');setNotice('');const {error:e}=await supabase.rpc('admin_set_user_role',{p_user_id:user.user_id,p_role:role});setBusy(false);if(e){setError(e.message);load()}else{setNotice('Role bijgewerkt voor '+(user.email||'de gebruiker')+'.');load()}}
   const save=async e=>{
     e.preventDefault()
-    if(!form.questions.length || form.questions.some(q=>!q.question.trim() || !q.answer.trim() || (q.type==='multiple_choice' && !q.options.split('\n').some(option=>option.trim())))){
-      setError('Vul bij iedere vraag de vraag en het antwoord in. Voeg bij meerkeuze ook antwoordopties toe.');return
+    if(!form.sections.some(section=>section.explanation.trim() || section.example.trim())){
+      setError('Voeg minimaal één onderdeel met uitleg of een voorbeeld toe.');return
     }
     setBusy(true);setError('')
     const payload={title:form.title.trim(),subject:form.subject.trim(),topic:form.topic.trim(),level:form.level,target_class:form.targetClass.trim(),target_school:form.targetSchool.trim(),difficulty:form.difficulty,description:form.description.trim(),content:buildContent(form),...(editId?{}:{is_public:false,publish_status:'private'})}
@@ -95,32 +57,77 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
     setBusy(false);if(result.error)setError(result.error.message);else{setNotice(editId?'Les bijgewerkt.':'Privéles aangemaakt en toegevoegd aan je persoonlijke lesbibliotheek.');setForm(empty);setEditId(null);setCreatorStep('choice');load()}
   }
   const edit=l=>{
+    const sections=(l.content?.sections||[]).map(section=>({
+      title:section.title||'',
+      explanation:section.explanation||'',
+      example:section.example||''
+    }))
     setEditId(l.id)
-    setForm({title:l.title||'',subject:l.subject||'',topic:l.topic||'',level:l.level||'Alle niveaus',targetClass:l.target_class||'',targetSchool:l.target_school||'',difficulty:l.difficulty||'Basis',description:l.description||'',mode:l.content?.mode||'normal',questions:questionsFromContent(l.content||{})});setCreatorStep('builder')
+    setForm({
+      title:l.title||'',
+      subject:l.subject||'',
+      topic:l.topic||'',
+      level:l.level||'Alle niveaus',
+      targetClass:l.target_class||'',
+      targetSchool:l.target_school||'',
+      difficulty:l.difficulty||'Basis',
+      description:l.description||'',
+      sections:sections.length?sections:[{title:l.topic||'',explanation:l.description||'',example:''}]
+    })
+    setCreatorStep('builder')
   }
   const remove=async l=>{if(!window.confirm('Les '+l.title+' verwijderen?'))return;const {error:e}=await supabase.from('lesson_catalog').delete().eq('id',l.id);if(e)setError(e.message);else{setNotice('Les verwijderd.');load()}}
   const importLessonSource=async file=>{
     if(!file)return
+    if(file.size>MAX_LESSON_UPLOAD_BYTES){setError('Dit bestand is groter dan 10 MB. Kies een kleiner bestand.');return}
     setSourceBusy(true);setError('');setSourceStatus('Bestand lezen…');setSourceFileName(file.name)
     try{
       let text=''
       const lower=file.name.toLowerCase()
-      if(lower.endsWith('.docx')){const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});text=result.value}
-      else if(lower.endsWith('.txt'))text=await file.text()
-      else if(file.type.startsWith('image/')){setSourceStatus('Tekst op de afbeelding herkennen…');const result=await recognize(file,sourceLanguage,{logger:m=>{if(m.status==='recognizing text')setSourceStatus('Tekst herkennen… '+Math.round((m.progress||0)*100)+'%')}});text=result.data.text}
-      else throw new Error('Kies een DOCX-, TXT-, JPG-, PNG- of WEBP-bestand.')
-      const pairs=glossaryPairs(text,sourceInstruction)
-      if(!pairs.length)throw new Error('Ik vond geen duidelijke woord-begripparen. Gebruik bijvoorbeeld “Wort : woord” of “Wort — betekenis”, en geef eventueel een hoofdstukopdracht.')
-      const generated=pairs.map(pair=>({type:'open',question:'Wat betekent '+pair.term+'?',answer:pair.meaning,explanation:[pair.section,sourceFileName].filter(Boolean).join(' · '),options:''}))
-      setForm(current=>({...current,questions:[...(current.questions.length===1&&!current.questions[0].question.trim()&&!current.questions[0].answer.trim()?[]:current.questions),...generated]}))
-      if(!form.title.trim())setForm(current=>({...current,title:file.name.replace(/\\.[^.]+$/,'').replace(/[_-]+/g,' ')}))
-      setSourceStatus(pairs.length+' begrippen met betekenis gevonden. Controleer en verbeter de vragen hieronder.')
-    }catch(e){setError(e?.message||'Het bestand kon niet worden verwerkt.');setSourceStatus('')}
-    finally{setSourceBusy(false)}
+      if(lower.endsWith('.docx')){
+        const mammothModule=await import('mammoth')
+        const mammoth=mammothModule.default||mammothModule
+        const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})
+        text=result.value
+      }else if(lower.endsWith('.txt')){
+        text=await file.text()
+      }else if(['image/jpeg','image/png','image/webp'].includes(file.type)){
+        const {createWorker}=await import('tesseract.js')
+        const worker=await createWorker(sourceLanguage,1,{
+          logger:message=>{
+            if(message.status==='recognizing text')setSourceStatus('Tekst herkennen… '+Math.round((message.progress||0)*100)+'%')
+            else if(message.status==='loading language traineddata')setSourceStatus('Taalherkenning laden…')
+          }
+        })
+        try{
+          const result=await worker.recognize(file)
+          text=result.data.text
+        }finally{
+          await worker.terminate()
+        }
+      }else{
+        throw new Error('Kies een DOCX-, TXT-, JPG-, PNG- of WEBP-bestand.')
+      }
+      const extracted=text.trim()
+      if(!extracted)throw new Error('Er is geen leesbare tekst gevonden. Probeer een ander bestand of typ de uitleg zelf.')
+      setForm(current=>({
+        ...current,
+        sections:current.sections.map((section,index)=>index===0
+          ? {...section,explanation:[section.explanation.trim(),extracted].filter(Boolean).join('\n\n')}
+          : section)
+      }))
+      if(!form.title.trim())setForm(current=>({...current,title:file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}))
+      setSourceStatus('Tekst toegevoegd aan het eerste uitlegonderdeel. Controleer en verbeter de tekst hieronder.')
+    }catch(error){
+      setError(error?.message||'Dit bestand kon niet worden verwerkt. Probeer een ander bestand.')
+      setSourceStatus('')
+    }finally{
+      setSourceBusy(false)
+    }
   }
-  const updateQuestion=(index,patch)=>setForm(current=>({...current,questions:current.questions.map((q,i)=>i===index?{...q,...patch}:q)}))
+  const updateSection=(index,patch)=>setForm(current=>({...current,sections:current.sections.map((section,i)=>i===index?{...section,...patch}:section)}))
   const cancelEdit=()=>{setEditId(null);setForm(empty);setCreatorStep('choice')}
-  const startCreating=mode=>{setForm({...empty,mode});setEditId(null);setCreatorStep('builder');setError('');setNotice('')}
+  const startCreating=()=>{setForm({...empty,sections:[blankSection()]});setEditId(null);setCreatorStep('builder');setError('');setNotice('')}
   return <div className="admin-page">
     <div className="admin-heading"><div><span className="panel-kicker">LEERVO · LESSTUDIO</span><h2>{canManageUsers?'Beheerderspaneel':'Mijn lesstudio'}</h2><p>Maak, deel en beheer lesmateriaal. Privélessen zijn alleen zichtbaar voor jou en via jouw deellink.</p></div><button className="soft-btn" onClick={load} disabled={loading}><RefreshCw size={15}/> {loading?'Laden…':'Vernieuwen'}</button></div>
     {canManageUsers&&<div className="admin-overview-grid">
@@ -141,20 +148,12 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
     {canManageUsers&&activeTab==='rights'&&<section className="panel admin-panel"><div className="panel-head"><div><span className="panel-kicker">RECHTEN</span><h3><ShieldCheck size={17}/> Beheerder toevoegen</h3></div></div><p className="muted">Maak eerst het account aan in Supabase → Authentication → Users. Geef het daarna hier beheerdersrechten.</p><form className="admin-inline-form" onSubmit={grant}><input type="email" required placeholder="beheerder@voorbeeld.nl" value={email} onChange={e=>setEmail(e.target.value)}/><button className="primary-btn" disabled={busy}>Beheerder toevoegen</button></form></section>}
     {activeTab==='lessons'&&<section className="panel admin-panel"><div className="panel-head"><div><span className="panel-kicker">LESMATERIAAL</span><h3><BookOpen size={17}/> Lesbibliotheek</h3></div><small>{lessons.length} lessen</small></div>
       {creatorStep==='choice'&&<div className="lesson-create-start">
-        <div className="lesson-create-intro"><span className="panel-kicker">NIEUW LESMATERIAAL</span><h4>Klaar om iets te maken?</h4><p>Kies eerst hoe leerlingen jouw les gaan beleven. Daarna bouw je de vragen één voor één op.</p></div>
-        <button type="button" className="lesson-create-main" onClick={()=>setCreatorStep('mode')}><span className="lesson-create-main-icon"><Plus size={21}/></span><span><strong>Les maken</strong><small>Start een nieuwe les of minigame</small></span><ChevronLeft className="lesson-create-main-arrow" size={18}/></button>
-      </div>}
-      {creatorStep==='mode'&&<div className="lesson-mode-picker">
-        <button type="button" className="lesson-back-link" onClick={()=>setCreatorStep('choice')}><ChevronLeft size={15}/> Terug</button>
-        <div className="lesson-create-intro"><span className="panel-kicker">STAP 1 · KIES JE VORM</span><h4>Wat wil je maken?</h4><p>Kies een normale les of maak er een minigame van.</p></div>
-        <div className="lesson-mode-grid">
-          <button type="button" className="lesson-mode-card normal" onClick={()=>startCreating('normal')}><span className="lesson-mode-icon"><BookOpenCheck size={25}/></span><strong>Normale les</strong><small>Leer stap voor stap met vragen en uitleg.</small><span className="lesson-mode-cta">Kies normale les <ChevronLeft size={15}/></span></button>
-          <button type="button" className="lesson-mode-card mini" onClick={()=>startCreating('minigame')}><span className="lesson-mode-icon"><Gamepad2 size={25}/></span><strong>Minigame</strong><small>Maak een speelse quiz met korte vragen.</small><span className="lesson-mode-cta">Kies minigame <ChevronLeft size={15}/></span></button>
-        </div>
+        <div className="lesson-create-intro"><span className="panel-kicker">NIEUW LESMATERIAAL</span><h4>Klaar om iets te maken?</h4><p>Maak een rustige leesles met eigen uitleg en voorbeelden. Er worden geen oefenvragen toegevoegd.</p></div>
+        <button type="button" className="lesson-create-main" onClick={()=>startCreating()}><span className="lesson-create-main-icon"><Plus size={21}/></span><span><strong>Leesles maken</strong><small>Voeg uitleg en voorbeelden toe</small></span><ChevronLeft className="lesson-create-main-arrow" size={18}/></button>
       </div>}
       {creatorStep==='builder'&&<form className="admin-lesson-form" onSubmit={save}>
-        <div className="lesson-builder-top"><button type="button" className="lesson-back-link" onClick={cancelEdit}><ChevronLeft size={15}/> Terug naar les maken</button><span className={form.mode==='minigame'?'lesson-mode-tag mini':'lesson-mode-tag'}>{form.mode==='minigame'?<Gamepad2 size={13}/>:<BookOpenCheck size={13}/>} {form.mode==='minigame'?'Minigame':'Normale les'}</span></div>
-        <div className="admin-lesson-form-heading"><div><h4>{editId?'Les bewerken':form.mode==='minigame'?'Minigame maken':'Normale les maken'}</h4><p>Vul de gegevens in en voeg daarna je vragen toe.</p></div><span className="admin-question-count">{form.questions.length} {form.questions.length===1?'vraag':'vragen'}</span></div>
+        <div className="lesson-builder-top"><button type="button" className="lesson-back-link" onClick={cancelEdit}><ChevronLeft size={15}/> Terug naar lesbibliotheek</button><span className="lesson-mode-tag"><BookOpenCheck size={13}/> Leesles</span></div>
+        <div className="admin-lesson-form-heading"><div><h4>{editId?'Leesles bewerken':'Leesles maken'}</h4><p>Maak duidelijke uitlegblokken en voeg voorbeelden toe.</p></div></div>
         <div className="admin-form-grid">
           <label>Titel<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Bijv. Het zonnestelsel"/></label>
           <label>Vak<input required value={form.subject} onChange={e=>setForm({...form,subject:e.target.value})} placeholder="Bijv. Aardrijkskunde"/></label>
@@ -164,20 +163,27 @@ export default function AdminPanel({ canManageUsers = false, canReviewLessons = 
           <label>Specifieke school <span className="admin-optional">(optioneel)</span><input value={form.targetSchool} onChange={e=>setForm({...form,targetSchool:e.target.value})} placeholder="Alleen tonen aan leerlingen van deze school"/></label>
           <label>Moeilijkheid<select value={form.difficulty} onChange={e=>setForm({...form,difficulty:e.target.value})}><option>Basis</option><option>Gemiddeld</option><option>Uitdagend</option></select></label>
         </div>
-        <label>Beschrijving van de les <span className="admin-optional">(optioneel)</span><textarea rows="2" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Waar gaat deze les over?"/></label>
-        <section className="lesson-source-import"><div className="lesson-source-import-heading"><span className="lesson-source-icon"><Upload size={18}/></span><div><strong>Vragen maken vanuit een bestand</strong><small>Upload een Word-bestand, tekstbestand of foto. Begrippen met hun betekenis worden omgezet naar open vragen.</small></div></div><label>Extra opdracht <span className="admin-optional">(optioneel)</span><input value={sourceInstruction} onChange={e=>setSourceInstruction(e.target.value)} placeholder="Bijv. alleen de woorden van Lektion 2"/></label><div className="lesson-source-controls"><label>Tekst op foto herkennen<select value={sourceLanguage} onChange={e=>setSourceLanguage(e.target.value)}><option value="nld+eng">Nederlands / Engels</option><option value="deu+eng">Duits / Engels</option><option value="fra+eng">Frans / Engels</option><option value="spa+eng">Spaans / Engels</option><option value="eng">Engels</option></select></label><label className="soft-btn lesson-source-file"><Upload size={15}/> Bestand of foto kiezen<input type="file" accept=".docx,.txt,image/jpeg,image/png,image/webp" disabled={sourceBusy} onChange={e=>{importLessonSource(e.target.files?.[0]);e.target.value=''}}/></label></div>{sourceBusy&&<p className="lesson-source-status"><LoaderCircle size={15} className="spin"/>{sourceStatus}</p>}{!sourceBusy&&sourceStatus&&<p className="lesson-source-status"><FileText size={15}/>{sourceStatus}</p>}{sourceFileName&&<small className="lesson-source-filename">Bron: {sourceFileName}</small>}</section>
-        <div className="admin-question-builder-heading"><div><span className="panel-kicker">VRAGEN</span><strong>Vragen van je les</strong><small>De vraag en het antwoord zijn verplicht. Uitleg is optioneel.</small></div><button type="button" className="soft-btn" onClick={()=>setForm(current=>({...current,questions:[...current.questions,blankQuestion()]}))}><Plus size={15}/> Vraag toevoegen</button></div>
-        <div className="admin-question-list">
-          {form.questions.map((q,index)=><article className="admin-question-card" key={index}>
-            <div className="admin-question-card-top"><strong>Vraag {index+1}</strong>{form.questions.length>1&&<button type="button" className="admin-remove-question" aria-label={'Vraag '+(index+1)+' verwijderen'} onClick={()=>setForm(current=>({...current,questions:current.questions.filter((_,i)=>i!==index)}))}><X size={16}/></button>}</div>
-            <label>Soort vraag<select value={q.type} onChange={e=>updateQuestion(index,{type:e.target.value,answer:'',options:''})}><option value="multiple_choice">Meerkeuzevraag</option><option value="open">Open vraag</option><option value="true_false">Waar / niet waar</option></select></label>
-            <label>Wat is de vraag? <span className="admin-required">Verplicht</span><textarea rows="2" required value={q.question} onChange={e=>updateQuestion(index,{question:e.target.value})} placeholder="Typ hier de vraag..."/></label>
-            {q.type==='multiple_choice'&&<label>Antwoordopties <span className="admin-optional">(één per regel)</span><textarea rows="3" value={q.options} onChange={e=>updateQuestion(index,{options:e.target.value})} placeholder={'Bijv.\nAarde\nMars\nJupiter'}/></label>}
-            <label>{q.type==='true_false'?'Wat is het juiste antwoord?':'Wat is het juiste antwoord?'} <span className="admin-required">Verplicht</span>{q.type==='true_false'?<select required value={q.answer} onChange={e=>updateQuestion(index,{answer:e.target.value})}><option value="">Kies het antwoord</option><option>Waar</option><option>Niet waar</option></select>:<textarea rows="2" required value={q.answer} onChange={e=>updateQuestion(index,{answer:e.target.value})} placeholder="Typ hier het juiste antwoord..."/>}</label>
-            <label>Uitleg bij de vraag <span className="admin-optional">(niet verplicht)</span><textarea rows="2" value={q.explanation} onChange={e=>updateQuestion(index,{explanation:e.target.value})} placeholder="Leg eventueel uit waarom dit het juiste antwoord is..."/></label>
+        <label>Beschrijving <span className="admin-optional">(optioneel)</span><textarea rows="2" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Waar gaat deze leesles over?"/></label>
+        <section className="lesson-source-import">
+          <div className="lesson-source-import-heading"><span className="lesson-source-icon"><Upload size={18}/></span><div><strong>Uitleg toevoegen uit een bestand</strong><small>Haal tekst uit een Word-bestand, tekstbestand of foto. De tekst wordt in je browser verwerkt en aan het eerste onderdeel toegevoegd.</small></div></div>
+          <div className="lesson-source-controls">
+            <label>Taal op foto herkennen<select value={sourceLanguage} onChange={e=>setSourceLanguage(e.target.value)}><option value="nld+eng">Nederlands / Engels</option><option value="deu+eng">Duits / Engels</option><option value="fra+eng">Frans / Engels</option><option value="spa+eng">Spaans / Engels</option><option value="eng">Engels</option></select></label>
+            <label className="soft-btn lesson-source-file"><Upload size={15}/> Bestand of foto kiezen<input type="file" accept=".docx,.txt,image/jpeg,image/png,image/webp" disabled={sourceBusy} onChange={e=>{importLessonSource(e.target.files?.[0]);e.target.value=''}}/></label>
+          </div>
+          {sourceBusy&&<p className="lesson-source-status"><LoaderCircle size={15} className="spin"/>{sourceStatus}</p>}
+          {!sourceBusy&&sourceStatus&&<p className="lesson-source-status"><FileText size={15}/>{sourceStatus}</p>}
+          {sourceFileName&&<small className="lesson-source-filename">Bron: {sourceFileName}</small>}
+        </section>
+        <section className="admin-content-sections">
+          <div className="admin-content-sections-heading"><div><span className="panel-kicker">LEESINHOUD</span><strong>Uitleg en voorbeelden</strong><small>Elk onderdeel bevat tekst die je rustig kunt lezen.</small></div><button type="button" className="soft-btn" onClick={()=>setForm(current=>({...current,sections:[...current.sections,blankSection()]}))}><Plus size={15}/> Onderdeel toevoegen</button></div>
+          {form.sections.map((section,index)=><article className="admin-lesson-section-card" key={index}>
+            <div className="admin-lesson-section-card-top"><strong>Onderdeel {index+1}</strong>{form.sections.length>1&&<button type="button" className="admin-remove-section" aria-label={'Onderdeel '+(index+1)+' verwijderen'} onClick={()=>setForm(current=>({...current,sections:current.sections.filter((_,i)=>i!==index)}))}><X size={16}/></button>}</div>
+            <label>Titel van het onderdeel<input value={section.title} onChange={e=>updateSection(index,{title:e.target.value})} placeholder="Bijv. De binnenste planeten"/></label>
+            <label>Uitleg voor de leerling <span className="admin-required">Verplicht voor minimaal één onderdeel</span><textarea rows="6" value={section.explanation} onChange={e=>updateSection(index,{explanation:e.target.value})} placeholder="Leg het onderwerp uit in je eigen woorden…"/></label>
+            <label>Voorbeeld <span className="admin-optional">(optioneel)</span><textarea rows="3" value={section.example} onChange={e=>updateSection(index,{example:e.target.value})} placeholder="Voeg een voorbeeld toe dat helpt om de uitleg te begrijpen…"/></label>
           </article>)}
-        </div>
-        <div className="admin-form-actions"><button className="primary-btn" disabled={busy||!form.questions.length}>{editId?'Wijzigingen opslaan':'Les opslaan'}</button>{editId&&<button type="button" className="soft-btn" onClick={cancelEdit}>Annuleren</button>}</div>
+        </section>
+        <div className="admin-form-actions"><button className="primary-btn" disabled={busy||!form.sections.some(section=>section.explanation.trim()||section.example.trim())}>{editId?'Wijzigingen opslaan':'Leesles opslaan'}</button>{editId&&<button type="button" className="soft-btn" onClick={cancelEdit}>Annuleren</button>}</div>
       </form>}
       <div className="admin-search"><Search size={16}/><input value={lessonQuery} onChange={e=>setLessonQuery(e.target.value)} placeholder="Zoek op titel, vak, onderwerp of niveau…" aria-label="Zoek lessen"/></div>
       {filteredLessons.map(l=><div className="admin-lesson-row" key={l.id}><div><strong>{l.title}</strong><small>{l.subject} · {l.topic} · {l.level} · {l.difficulty} · {l.publish_status==='approved'?'Openbaar':l.publish_status==='pending'?'Wacht op goedkeuring':'Privé'}</small></div>{(canManageUsers||(l.created_by===currentUserId&&!l.is_public))&&<button className="soft-btn" onClick={()=>edit(l)}>Bewerken</button>}{l.created_by===currentUserId&&<button className="soft-btn" onClick={()=>navigator.clipboard.writeText(window.location.origin+'/?share='+l.share_token).then(()=>setNotice('Deellink gekopieerd.'))}>Deellink kopiëren</button>}{l.created_by===currentUserId&&l.publish_status!=='pending'&&l.publish_status!=='approved'&&<button className="soft-btn" disabled={busy} onClick={async()=>{const {error:e}=await supabase.from('lesson_catalog').update({publish_status:'pending',is_public:false}).eq('id',l.id);if(e)setError(e.message);else{setNotice('Les aangeboden voor de openbare bibliotheek.');load()}}}>Aanbieden</button>}{canReviewLessons&&l.publish_status==='pending'&&<><button className="primary-btn" disabled={busy} onClick={async()=>{const {error:e}=await supabase.from('lesson_catalog').update({publish_status:'approved',is_public:true}).eq('id',l.id);if(e)setError(e.message);else setNotice('Les goedgekeurd en gepubliceerd.');load()}}>Publiceren</button><button className="danger-btn" disabled={busy} onClick={async()=>{const {error:e}=await supabase.from('lesson_catalog').update({publish_status:'rejected',is_public:false}).eq('id',l.id);if(e)setError(e.message);else setNotice('Les teruggestuurd naar de maker.');load()}}>Afwijzen</button></>}{(canManageUsers||(l.created_by===currentUserId&&!l.is_public))&&<button className="danger-btn" onClick={()=>remove(l)}><Trash2 size={13}/> Verwijderen</button>}</div>)}

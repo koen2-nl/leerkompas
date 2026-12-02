@@ -1,0 +1,302 @@
+/* Leervo design system foundation.
+   These tokens are the shared source for new and migrated UI components. */
+:root {
+  /* 4-point spacing scale */
+  --lv-space-0: 0;
+  --lv-space-1: 4px;
+  --lv-space-2: 8px;
+  --lv-space-3: 12px;
+  --lv-space-4: 16px;
+  --lv-space-5: 20px;
+  --lv-space-6: 24px;
+  --lv-space-8: 32px;
+  --lv-space-10: 40px;
+  --lv-space-12: 48px;
+
+  /* Type scale */
+  --lv-type-2xs: 9px;
+  --lv-type-xs: 10px;
+  --lv-type-sm: 11px;
+  --lv-type-base: 12px;
+  --lv-type-md: 13px;
+  --lv-type-lg: 16px;
+  --lv-type-xl: 20px;
+  --lv-type-2xl: 26px;
+  --lv-type-3xl: 32px;
+
+  /* Three component radii */
+  --lv-radius-control: 8px;
+  --lv-radius-card: 12px;
+  --lv-radius-panel: 14px;
+  --lv-radius-pill: 999px;
+
+  /* Motion and stacking */
+  --lv-motion-fast: 150ms;
+  --lv-motion-normal: 200ms;
+  --lv-motion-ease: cubic-bezier(.2,.7,.25,1);
+  --lv-z-base: 0;
+  --lv-z-sticky: 3;
+  --lv-z-sidebar: 5;
+  --lv-z-navigation: 10;
+  --lv-z-overlay: 100;
+  --lv-z-toast: 200;
+
+  /* Semantic status colours */
+  --lv-success: #26775c;
+  --lv-warning: #98621d;
+  --lv-danger: #a84b3c;
+  --lv-shadow-soft: 0 1px 2px rgb(22 35 28 / 5%);
+}
+
+.app {
+  --lv-background: var(--surface);
+  --lv-surface: var(--panel);
+  --lv-text: var(--ink);
+  --lv-text-muted: var(--muted);
+  --lv-border: var(--line);
+  --lv-accent-text: var(--accent);
+  --lv-accent-soft: var(--accent-soft);
+  --lv-accent-button: var(--accent);
+  --lv-focus: var(--accent);
+}
+
+/* Day theme: all four selectable accents have AA contrast on the app background. */
+.app[data-accent=violet] {
+  --accent: #6552b8;
+  --accent-soft: #f0edff;
+  --lv-accent-text: #6552b8;
+  --lv-accent-button: #6552b8;
+  --lv-accent-soft: #f0edff;
+}
+.app[data-accent=blue] {
+  --accent: #2f6da8;
+  --accent-soft: #eaf4fb;
+  --lv-accent-text: #2f6da8;
+  --lv-accent-button: #2f6da8;
+  --lv-accent-soft: #eaf4fb;
+}
+.app[data-accent=green] {
+  --accent: #26775c;
+  --accent-soft: #e8f4ee;
+  --lv-accent-text: #26775c;
+  --lv-accent-button: #26775c;
+  --lv-accent-soft: #e8f4ee;
+}
+.app[data-accent=coral] {
+  --accent: #a84b3c;
+  --accent-soft: #f9ece8;
+  --lv-accent-text: #a84b3c;
+  --lv-accent-button: #a84b3c;
+  --lv-accent-soft: #f9ece8;
+}
+
+/* Night theme: lighter accent text, dark button surfaces. */
+.app.dark[data-accent=violet] {
+  --accent: #b4a9ff;
+  --accent-soft: #37334f;
+  --lv-accent-text: #b4a9ff;
+  --lv-accent-button: #6655c3;
+  --lv-accent-soft: #37334f;
+}
+.app.dark[data-accent=blue] {
+  --accent: #87c4f4;
+  --accent-soft: #2d3e4d;
+  --lv-accent-text: #87c4f4;
+  --lv-accent-button: #2f6da8;
+  --lv-accent-soft: #2d3e4d;
+}
+.app.dark[data-accent=green] {
+  --accent: #79d3b1;
+  --accent-soft: #2c443b;
+  --lv-accent-text: #79d3b1;
+  --lv-accent-button: #26775c;
+  --lv-accent-soft: #2c443b;
+}
+.app.dark[data-accent=coral] {
+  --accent: #ffab98;
+  --accent-soft: #493632;
+  --lv-accent-text: #ffab98;
+  --lv-accent-button: #a84b3c;
+  --lv-accent-soft: #493632;
+}
+
+/* Christmas keeps the winter palette, while respecting the selected accent. */
+.app.christmas-theme[data-accent=violet] {
+  --accent: #6552b8;
+  --accent-soft: #f0edff;
+  --lv-accent-text: #6552b8;
+  --lv-accent-button: #6552b8;
+  --lv-accent-soft: #f0edff;
+}
+.app.christmas-theme[data-accent=blue] {
+  --accent: #2f6da8;
+  --accent-soft: #eaf4fb;
+  --lv-accent-text: #2f6da8;
+  --lv-accent-button: #2f6da8;
+  --lv-accent-soft: #eaf4fb;
+}
+.app.christmas-theme[data-accent=green] {
+  --accent: #315d4b;
+  --accent-soft: #e8efe8;
+  --lv-accent-text: #315d4b;
+  --lv-accent-button: #315d4b;
+  --lv-accent-soft: #e8efe8;
+}
+.app.christmas-theme[data-accent=coral] {
+  --accent: #a84b3c;
+  --accent-soft: #f9ece8;
+  --lv-accent-text: #a84b3c;
+  --lv-accent-button: #a84b3c;
+  --lv-accent-soft: #f9ece8;
+}
+.app.christmas-theme.dark[data-accent=violet] {
+  --accent: #b4a9ff;
+  --accent-soft: #37334f;
+  --lv-accent-text: #b4a9ff;
+  --lv-accent-button: #6655c3;
+  --lv-accent-soft: #37334f;
+}
+.app.christmas-theme.dark[data-accent=blue] {
+  --accent: #87c4f4;
+  --accent-soft: #2d3e4d;
+  --lv-accent-text: #87c4f4;
+  --lv-accent-button: #2f6da8;
+  --lv-accent-soft: #2d3e4d;
+}
+.app.christmas-theme.dark[data-accent=green] {
+  --accent: #a9c2a5;
+  --accent-soft: #2d4035;
+  --lv-accent-text: #a9c2a5;
+  --lv-accent-button: #55795d;
+  --lv-accent-soft: #2d4035;
+}
+.app.christmas-theme.dark[data-accent=coral] {
+  --accent: #ffab98;
+  --accent-soft: #493632;
+  --lv-accent-text: #ffab98;
+  --lv-accent-button: #a84b3c;
+  --lv-accent-soft: #493632;
+}
+
+/* Gradual token adoption: high-use shared components first. */
+.app .panel,
+.app .stat-card,
+.app .subject-card,
+.app .game-card,
+.app .profile,
+.app .planner-calendar,
+.app .planner-day-view,
+.app .admin-overview-card,
+.app .admin-lesson-section-card {
+  border-radius: var(--lv-radius-card);
+}
+.app .primary-btn,
+.app .soft-btn,
+.app .danger-btn,
+.app .banner-btn,
+.app .text-btn,
+.app input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.app select,
+.app textarea {
+  border-radius: var(--lv-radius-control);
+}
+.app .primary-btn,
+.app .banner-btn {
+  background: var(--lv-accent-button);
+  border-color: var(--lv-accent-button);
+  color: #fff;
+  box-shadow: none;
+  transition: background-color var(--lv-motion-fast) var(--lv-motion-ease),
+    border-color var(--lv-motion-fast) var(--lv-motion-ease);
+}
+.app .nav-item.active {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent-text);
+}
+.app .nav-item.active svg,
+.app .eyebrow,
+.app .lesson-done-note svg {
+  color: var(--lv-accent-text);
+}
+.app .progress-track > div {
+  background: var(--lv-accent-button);
+}
+.app :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--lv-focus);
+  outline-offset: 3px;
+}
+.app .page-heading h1 {
+  font-size: var(--lv-type-2xl);
+}
+.app .panel h3 {
+  font-size: var(--lv-type-md);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* Keep selected accents visible even where older theme selectors are more specific. */
+.app[data-accent] .primary-btn,
+.app[data-accent] .banner-btn {
+  background: var(--lv-accent-button);
+  border-color: var(--lv-accent-button);
+  color: #fff;
+}
+.app[data-accent] .nav-item.active {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent-text);
+}
+.app[data-accent] .nav-item.active svg {
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme[data-accent] .primary-btn,
+.app.christmas-theme[data-accent] .banner-btn {
+  background: var(--lv-accent-button);
+  border-color: var(--lv-accent-button);
+  color: #fff;
+  box-shadow: none;
+}
+.app.christmas-theme[data-accent] .nav-item.active {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme[data-accent] .nav-item.active svg {
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme.dark[data-accent] .primary-btn,
+.app.christmas-theme.dark[data-accent] .banner-btn {
+  background: var(--lv-accent-button);
+  border-color: var(--lv-accent-button);
+  color: #fff;
+}
+
+/* Winter night has its own higher-specificity navigation state. */
+.app.christmas-theme.dark[data-accent] .nav-item.active {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme.dark[data-accent] .nav-item.active svg {
+  color: var(--lv-accent-text);
+}
+.app.christmas-theme[data-accent] .primary-btn:hover:not(:disabled),
+.app.christmas-theme[data-accent] .banner-btn:hover {
+  background: var(--lv-accent-button);
+  filter: brightness(.92);
+}
+.app .panel,
+.app .modal {
+  border-radius: var(--lv-radius-panel);
+}
+.app .stats-grid,
+.app .dashboard-grid,
+.app .games-grid {
+  gap: var(--lv-space-3);
+}

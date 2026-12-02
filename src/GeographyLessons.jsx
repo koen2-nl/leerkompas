@@ -6,32 +6,36 @@ function normalizeLesson(row) {
   const sections = (row.content?.sections || []).map(section => ({
     title: section.title || row.topic || 'Onderdeel',
     icon: Compass,
-    explanation: section.explanation || '',
-    example: section.example || '',
-    questions: (section.questions || []).map(question => ({
-      type: question.type === 'open' ? 'open' : question.type === 'true_false' ? 'true_false' : 'multiple_choice',
-      q: question.q || question.question || '',
-      options: Array.isArray(question.options) ? question.options : [],
-      answer: question.answer,
-      feedback: question.feedback || question.explanation || 'Bekijk het antwoord en de uitleg nog eens.'
-    }))
-  })).filter(section => section.questions.length)
+    explanation: String(section.explanation || ''),
+    example: String(section.example || '')
+  })).filter(section => section.explanation.trim() || section.example.trim())
+
+  if (!sections.length && String(row.description || '').trim()) {
+    sections.push({
+      title: row.topic || 'Uitleg',
+      icon: Compass,
+      explanation: String(row.description).trim(),
+      example: ''
+    })
+  }
   if (!sections.length) return null
-  const count = sections.reduce((total, section) => total + section.questions.length, 0)
+
+  const wordCount = sections.reduce((total, section) =>
+    total + (section.explanation + ' ' + section.example).trim().split(/\s+/).filter(Boolean).length, 0)
+
   return {
     id: row.id,
     title: row.title,
-    subtitle: row.description || row.topic || row.subject || 'Oefen met deze les.',
-    intro: row.description || 'Bekijk de uitleg en oefen daarna met de vragen.',
+    subtitle: row.description || row.topic || row.subject || 'Lees deze les op je eigen tempo.',
+    intro: row.description || 'Bekijk de uitleg en voorbeelden in deze les.',
     subject: row.subject || 'Algemeen',
     topic: row.topic || sections[0]?.title || 'Algemeen',
     level: row.level || 'Alle niveaus',
     difficulty: row.difficulty || 'Basis',
     target_class: row.target_class || '',
     target_school: row.target_school || '',
-    mode: row.content?.mode || 'normal',
     created_by: row.created_by || null,
-    duration: Math.max(2, count * 2) + ' min',
+    duration: Math.max(2, Math.ceil(wordCount / 180)) + ' min',
     sections
   }
 }
@@ -84,16 +88,8 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
   const [selectedLesson, setSelectedLesson] = useState(null)
   const [progress, setProgress] = useState(null)
   const [active, setActive] = useState(false)
-  const [stage, setStage] = useState('explanation')
   const [sectionIndex, setSectionIndex] = useState(0)
-  const [questionIndex, setQuestionIndex] = useState(0)
-  const [answer, setAnswer] = useState(null)
-  const [checked, setChecked] = useState(false)
   const [showStartChoice, setShowStartChoice] = useState(false)
-  const [restartFromStart, setRestartFromStart] = useState(false)
-  const [practiceMode, setPracticeMode] = useState('normal')
-  const [flashcardRevealed, setFlashcardRevealed] = useState(false)
-  const [earnedGamePoints, setEarnedGamePoints] = useState(0)
   const [showStopConfirm, setShowStopConfirm] = useState(false)
   const [finished, setFinished] = useState(false)
 
@@ -160,10 +156,8 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
     else { setSavedLessonIds(ids => ids.filter(id => id !== item.id)); setPersonalLessons(rows => rows.filter(row => row.id !== item.id)); setLibraryNotice('Les verwijderd uit Mijn lesbibliotheek. De openbare les blijft bestaan.') }
   }
   const section = selectedLesson?.sections?.[sectionIndex]
-  const question = section?.questions?.[questionIndex]
-  const totalQuestions = useMemo(() => selectedLesson?.sections?.reduce((sum, item) => sum + item.questions.length, 0) || 0, [selectedLesson])
-  const completedQuestions = useMemo(() => selectedLesson?.sections?.slice(0, sectionIndex).reduce((sum, item) => sum + item.questions.length, 0) + (stage === 'questions' ? questionIndex : 0) || 0, [selectedLesson, sectionIndex, stage, questionIndex])
-  const percent = finished ? 100 : totalQuestions ? Math.round((completedQuestions / totalQuestions) * 100) : 0
+  const totalSections = selectedLesson?.sections?.length || 0
+  const percent = finished ? 100 : totalSections ? Math.round((sectionIndex / totalSections) * 100) : 0
 
   useEffect(() => {
     document.body.classList.toggle('lesson-open', active)
@@ -171,63 +165,42 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
   }, [active])
 
   useEffect(() => {
-    if (active && !finished && selectedLesson) saveProgress(selectedLesson.id, { sectionIndex, questionIndex, stage, practiceMode, updatedAt: new Date().toISOString() })
-  }, [active, finished, selectedLesson, sectionIndex, questionIndex, stage, practiceMode])
+    if (active && !finished && selectedLesson) saveProgress(selectedLesson.id, { sectionIndex, updatedAt: new Date().toISOString() })
+  }, [active, finished, selectedLesson, sectionIndex])
 
-  const begin = (restart = false, item = selectedLesson, mode = practiceMode) => {
+  const begin = (restart = false, item = selectedLesson) => {
     if (!item) return
     const saved = !restart ? readProgress(item.id) : null
-    const next = saved || { sectionIndex: 0, questionIndex: 0, stage: 'explanation' }
-    setPracticeMode(mode)
-    setFlashcardRevealed(false)
-    setEarnedGamePoints(0)
+    const savedIndex = Number(saved?.sectionIndex) || 0
+    const nextIndex = Math.min(Math.max(0, savedIndex), Math.max(0, item.sections.length - 1))
     setSelectedLesson(item)
     setProgress(saved)
-    setSectionIndex(next.sectionIndex || 0)
-    setQuestionIndex(next.questionIndex || 0)
-    setStage(next.stage || 'explanation')
-    setAnswer(null)
-    setChecked(false)
+    setSectionIndex(nextIndex)
     setFinished(false)
     setActive(true)
     onActiveChange?.(true)
     setShowStartChoice(false)
-    setRestartFromStart(false)
   }
 
   const requestStart = item => {
     const saved = readProgress(item.id)
     setSelectedLesson(item)
     setProgress(saved)
-    setRestartFromStart(!saved)
     setShowStartChoice(true)
   }
 
   const stopLesson = () => {
-    if (selectedLesson) saveProgress(selectedLesson.id, { sectionIndex, questionIndex, stage, practiceMode, updatedAt: new Date().toISOString() })
+    if (selectedLesson) saveProgress(selectedLesson.id, { sectionIndex, updatedAt: new Date().toISOString() })
     setProgress(selectedLesson ? readProgress(selectedLesson.id) : null)
     setActive(false)
     onActiveChange?.(false)
     setShowStopConfirm(false)
-    setAnswer(null)
-    setChecked(false)
   }
 
-  const nextQuestion = () => {
-    if (!selectedLesson || !section) return
-    setFlashcardRevealed(false)
-    if (questionIndex + 1 < section.questions.length) {
-      setQuestionIndex(value => value + 1)
-      setAnswer(null)
-      setChecked(false)
-      return
-    }
+  const nextSection = () => {
+    if (!selectedLesson) return
     if (sectionIndex + 1 < selectedLesson.sections.length) {
       setSectionIndex(value => value + 1)
-      setQuestionIndex(0)
-      setStage('explanation')
-      setAnswer(null)
-      setChecked(false)
       return
     }
     setFinished(true)
@@ -253,7 +226,7 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
     return matchesSearch && matchesSubject && matchesTopic && matchesLevel && matchesStatus && matchesDifficulty && matchesClass && matchesSchool
   }).sort((a, b) => Number(goalMatch(b, profile)) - Number(goalMatch(a, profile)) || Number(profileLevelMatch(b, profile)) - Number(profileLevelMatch(a, profile)))
 
-  if (finished) return <section className="panel lesson-player lesson-fullscreen"><div className="lesson-complete"><span className="complete-icon"><Check size={38}/></span><h2>Je hebt de les afgerond</h2><p>{practiceMode === 'flashcards' ? 'Je hebt alle flashcards van deze les doorgenomen.' : practiceMode === 'minigame' ? 'Je hebt alle vragen van deze minigame beantwoord.' : 'Je hebt alle onderdelen gelezen en de oefenvragen doorlopen.'}</p><div className="complete-xp"><Zap size={20}/><strong>{completedLessons.includes(selectedLesson?.id) ? 'Les opnieuw afgerond' : '20 XP verdiend'}</strong></div><button className="primary-btn" onClick={() => { setActive(false); onActiveChange?.(false); setFinished(false); setSelectedLesson(null) }}>Terug naar mijn lessen</button></div></section>
+  if (finished) return <section className="panel lesson-player lesson-fullscreen"><div className="lesson-complete"><span className="complete-icon"><Check size={38}/></span><h2>Je hebt de les afgerond</h2><p>Je hebt alle uitleg en voorbeelden in deze les bekeken.</p><div className="complete-xp"><Zap size={20}/><strong>{completedLessons.includes(selectedLesson?.id) ? 'Les opnieuw gelezen' : '20 XP verdiend'}</strong></div><button className="primary-btn" onClick={() => { setActive(false); onActiveChange?.(false); setFinished(false); setSelectedLesson(null) }}>Terug naar mijn lessen</button></div></section>
 
   if (!active) return (
     <div>
@@ -282,16 +255,16 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
       {!catalogLoading && visibleLessons.map(item => {
         const saved = readProgress(item.id)
         const isRecommended = profileLevelMatch(item, profile)
-        const questionCount = item.sections.reduce((sum, part) => sum + part.questions.length, 0)
+        const sectionCount = item.sections.length
         return <article className="lesson-tile panel" key={item.id}>
           <div className="lesson-tile-top"><span className="lesson-emoji"><Compass size={27}/></span><span className="lesson-number">{item.subject.toUpperCase()} · {item.level.toUpperCase()} · {item.difficulty.toUpperCase()}</span></div>
           <h3>{item.title}</h3><p>{item.subtitle}</p><p className="lesson-preview-copy">{item.intro}</p>
-          <div className="lesson-preview-list">{item.sections.map((part, index) => <div className="lesson-preview-row" key={part.title}><span>{index + 1}</span><Compass size={17}/><div><strong>{part.title}</strong><small>Uitleg en {part.questions.length} oefenvraag{part.questions.length === 1 ? '' : 'en'}</small></div><Check size={15}/></div>)}</div>
-          <div className="lesson-preview-foot"><span><BookOpen size={15}/> {questionCount} vragen in totaal</span><span><Zap size={15}/> 20 XP na afronding</span></div>
+          <div className="lesson-preview-list">{item.sections.map((part, index) => <div className="lesson-preview-row" key={part.title}><span>{index + 1}</span><Compass size={17}/><div><strong>{part.title}</strong><small>Uitleg en voorbeelden</small></div><Check size={15}/></div>)}</div>
+          <div className="lesson-preview-foot"><span><BookOpen size={15}/> {sectionCount} {sectionCount === 1 ? 'onderdeel' : 'onderdelen'}</span><span><Zap size={15}/> 20 XP na afronding</span></div>
           <div className="lesson-tile-tags"><span>{item.mode === 'minigame' ? 'Minigame' : 'Normale les'}</span>{isRecommended && <span>Past bij jouw niveau</span>}{goalMatch(item, profile) && <span>Sluit aan op je leerdoel</span>}{item.target_class && <span>{item.target_class}</span>}</div>
-          {completedLessons.includes(item.id) && <p className="lesson-done-note"><Check size={15}/> Deze les is al afgerond. Je kunt hem opnieuw oefenen.</p>}
+          {completedLessons.includes(item.id) && <p className="lesson-done-note"><Check size={15}/> Deze les is al afgerond. Je kunt de uitleg opnieuw bekijken.</p>}
           <div className="lesson-library-actions">
-            <button className="primary-btn" onClick={() => requestStart(item)}>{saved ? 'Verder oefenen' : completedLessons.includes(item.id) ? 'Opnieuw oefenen' : 'Bekijk de les'} <ArrowRight size={16}/></button>
+            <button className="primary-btn" onClick={() => requestStart(item)}>{saved ? 'Verder lezen' : completedLessons.includes(item.id) ? 'Opnieuw lezen' : 'Les bekijken'} <ArrowRight size={16}/></button>
             {libraryView === 'public' && item.created_by !== currentUserId && !savedLessonIds.includes(item.id) && <button className="soft-btn" disabled={libraryBusyIds.includes(item.id)} onClick={() => addToPersonalLibrary(item)}>{libraryBusyIds.includes(item.id) ? 'Toevoegen…' : 'Toevoegen aan mijn bibliotheek'}</button>}
             {libraryView === 'public' && (item.created_by === currentUserId || savedLessonIds.includes(item.id)) && <span className="lesson-library-state">{item.created_by === currentUserId ? 'Je eigen les' : 'Staat in Mijn lesbibliotheek'}</span>}
             {libraryView === 'personal' && item.created_by === currentUserId && <span className="lesson-library-state">Zelfgemaakt</span>}
@@ -300,54 +273,28 @@ export default function GeographyLessons({ completedLessons = [], onComplete, on
         </article>
       })}
       {!catalogLoading && !visibleLessons.length && <div className="panel lesson-empty-filter">{libraryView === 'public' ? 'Er zijn nog geen openbare lessen die bij deze filters passen. Probeer andere zoekwoorden of filters.' : 'Je bibliotheek is nog leeg. Maak zelf een les of voeg lessen toe vanuit de openbare lesbibliotheek.'}</div>}
-      {showStartChoice && selectedLesson && <div className="modal-backdrop" role="presentation"><section className="modal lesson-choice-modal lesson-mode-picker" role="dialog" aria-modal="true" aria-labelledby="lesson-choice-title"><button className="modal-close" onClick={() => setShowStartChoice(false)} aria-label="Sluiten"><X size={18}/></button><span className="panel-kicker">KIES JOUW LEERMANIER</span><h2 id="lesson-choice-title">Hoe wil je deze les doen?</h2><p>{progress ? 'Je hebt al voortgang bij deze les. Kies een manier om verder te gaan of begin opnieuw.' : 'Kies de manier die het beste bij jou past. Je kunt dit bij iedere les opnieuw kiezen.'}</p>
-        <div className="lesson-mode-options">
-          <button className="lesson-mode-option" onClick={() => begin(restartFromStart, selectedLesson, 'normal')}><span className="lesson-mode-icon"><BookOpen size={23}/></span><strong>Gewone les</strong><small>Lees de uitleg en maak de vragen.</small><b>{progress && !restartFromStart ? 'Verdergaan' : 'Start les'} <ArrowRight size={14}/></b></button>
-          <button className="lesson-mode-option" onClick={() => begin(restartFromStart, selectedLesson, 'minigame')}><span className="lesson-mode-icon game"><Zap size={23}/></span><strong>Minigame</strong><small>Beantwoord de vragen en verdien punten.</small><b>{progress && !restartFromStart ? 'Verdergaan' : 'Start minigame'} <ArrowRight size={14}/></b></button>
-          <button className="lesson-mode-option" onClick={() => begin(restartFromStart, selectedLesson, 'flashcards')}><span className="lesson-mode-icon cards"><Layers size={23}/></span><strong>Flashcards</strong><small>Draai de kaarten om en leer actief.</small><b>{progress && !restartFromStart ? 'Verdergaan' : 'Start flashcards'} <ArrowRight size={14}/></b></button>
-        </div>
-        {progress && !restartFromStart && <button className="google-submit" onClick={() => setRestartFromStart(true)}><RotateCcw size={15}/> Toch helemaal opnieuw beginnen</button>}
-        {progress && restartFromStart && <button className="google-submit" onClick={() => setRestartFromStart(false)}>Verdergaan vanaf opgeslagen voortgang</button>}
-      </section></div>}
+      {showStartChoice && selectedLesson && <div className="modal-backdrop" role="presentation"><section className="modal lesson-choice-modal" role="dialog" aria-modal="true" aria-labelledby="lesson-choice-title"><button className="modal-close" onClick={() => setShowStartChoice(false)} aria-label="Sluiten"><X size={18}/></button><span className="panel-kicker">JOUW LEESSESSIE</span><h2 id="lesson-choice-title">{progress ? 'Verder lezen?' : 'Klaar om te beginnen?'}</h2><p>{progress ? 'Je kunt verdergaan bij het onderdeel waar je bent gebleven.' : 'Bekijk de uitleg en voorbeelden in je eigen tempo.'}</p><button className="primary-btn" onClick={() => begin(false, selectedLesson)}>{progress ? 'Verder lezen' : 'Les starten'} <ArrowRight size={16}/></button>{progress && <button className="google-submit" onClick={() => begin(true, selectedLesson)}><RotateCcw size={15}/> Opnieuw beginnen</button>}</section></div>}
     </div>
   )
 
   const Icon = section?.icon || Compass
-  const isOpenQuestion = question?.type === 'open'
-  const isCorrect = isOpenQuestion ? normalizeText(answer) === normalizeText(question?.answer) : Number(answer) === Number(question?.answer)
-  const flashcardAnswer = isOpenQuestion ? question?.answer : question?.options?.[Number(question?.answer)] ?? String(question?.answer ?? '')
-  const checkLessonAnswer = () => {
-    if (practiceMode === 'minigame' && isCorrect) setEarnedGamePoints(points => points + 10)
-    setChecked(true)
-  }
   return (
-    <section className={`panel lesson-player lesson-fullscreen ${practiceMode === 'minigame' ? 'mode-minigame' : ''} ${practiceMode === 'flashcards' ? 'mode-flashcards' : ''}`}>
-      <div className="lesson-player-top"><button className="text-btn" onClick={() => setShowStopConfirm(true)}><ChevronLeft size={15}/> Les stoppen</button><span className="panel-kicker">{selectedLesson?.subject?.toUpperCase()} · ONDERDEEL {sectionIndex + 1} VAN {selectedLesson?.sections?.length}</span></div>
+    <section className="panel lesson-player lesson-fullscreen">
+      <div className="lesson-player-top">
+        <button className="text-btn" onClick={() => setShowStopConfirm(true)}><ChevronLeft size={15}/> Les stoppen</button>
+        <span className="panel-kicker">{selectedLesson?.subject?.toUpperCase()} · ONDERDEEL {sectionIndex + 1} VAN {totalSections}</span>
+      </div>
       <div className="lesson-progress"><span style={{ width: percent + '%' }}/></div>
-      <div className="lesson-player-meta"><span>{section?.title}</span><span>{completedQuestions} van {totalQuestions} vragen doorlopen</span></div>
-      {practiceMode === 'minigame' && <div className="lesson-mode-score"><span><Zap size={16}/> Minigame-modus</span><strong>{earnedGamePoints} punten</strong></div>}
-      {practiceMode === 'flashcards' && <div className="lesson-mode-score flashcard-mode-label"><span><BookOpen size={16}/> Flashcard-modus</span><strong>Kaart {completedQuestions + 1} / {totalQuestions}</strong></div>}
-      {stage === 'explanation' ? <>
-        <div className="lesson-hero"><span><Icon size={34}/></span><div><span className="panel-kicker">EERST BEGRIJPEN</span><h2>{section?.title}</h2></div></div>
-        <div className="lesson-explanation"><p>{section?.explanation || 'Bekijk de vragen en oefen met dit onderdeel.'}</p>{section?.example && <div className="lesson-example"><strong>Voorbeeld om te onthouden</strong><p>{section.example}</p></div>}</div>
-        <div className="lesson-stage-foot"><span><BookOpen size={15}/> Lees de uitleg rustig door. Je krijgt hierna vragen over dit onderdeel.</span><button className="primary-btn" onClick={() => setStage('questions')}>Ik snap het <ArrowRight size={16}/></button></div>
-      </> : <>
-        <span className="panel-kicker">OEFENEN · VRAAG {questionIndex + 1} VAN {section?.questions?.length}</span>
-        {practiceMode === 'flashcards' ? <div className="lesson-flashcard-wrap">
-          <div className="lesson-flashcard" aria-live="polite">
-            <span className="panel-kicker">{flashcardRevealed ? 'ANTWOORD' : 'VRAAG'}</span>
-            <h2>{flashcardRevealed ? flashcardAnswer : question?.q}</h2>
-            {flashcardRevealed && question?.feedback && <p>{question.feedback}</p>}
-          </div>
-          <div className="lesson-flashcard-actions">
-            {!flashcardRevealed ? <button className="primary-btn" onClick={() => setFlashcardRevealed(true)}>Toon antwoord</button> : <button className="primary-btn" onClick={nextQuestion}>{questionIndex + 1 === section.questions.length ? sectionIndex + 1 === selectedLesson.sections.length ? 'Les afronden' : 'Volgend onderdeel' : 'Volgende kaart'} <ArrowRight size={15}/></button>}
-          </div>
-        </div> : <div className="lesson-question"><h2>{question?.q}</h2>
-          {isOpenQuestion ? <textarea rows="3" value={answer ?? ''} disabled={checked} onChange={event => setAnswer(event.target.value)} placeholder="Typ je antwoord..."/> : <div className="lesson-options">{(question?.options || []).map((option, index) => <button key={index} className={answer === index ? 'selected' : ''} disabled={checked} onClick={() => setAnswer(index)}>{option}</button>)}</div>}
-          {checked && <div className={'lesson-feedback ' + (isCorrect ? 'correct' : 'incorrect')}><strong>{isCorrect ? 'Goed gedaan' : 'Bekijk het antwoord'}</strong><p>{question?.feedback}</p>{isOpenQuestion && !isCorrect && <p><strong>Antwoord:</strong> {question?.answer}</p>}</div>}
-        </div>}
-        {practiceMode !== 'flashcards' && <div className="lesson-question-foot"><span>Onderdeel {sectionIndex + 1} · Vraag {questionIndex + 1}</span>{!checked ? <button className="primary-btn" disabled={answer === null || (isOpenQuestion && !String(answer).trim())} onClick={checkLessonAnswer}>{practiceMode === 'minigame' ? 'Antwoord insturen' : 'Controleer'}</button> : <button className="primary-btn" onClick={nextQuestion}>{questionIndex + 1 === section.questions.length ? sectionIndex + 1 === selectedLesson.sections.length ? 'Les afronden' : 'Volgend onderdeel' : 'Volgende vraag'} <ArrowRight size={15}/></button>}</div>}
-      </>}
+      <div className="lesson-player-meta"><span>{section?.title}</span><span>Onderdeel {sectionIndex + 1} van {totalSections}</span></div>
+      <div className="lesson-hero"><span><Icon size={34}/></span><div><span className="panel-kicker">LEES OP JE EIGEN TEMPO</span><h2>{section?.title}</h2></div></div>
+      <div className="lesson-explanation">
+        {section?.explanation && <p>{section.explanation}</p>}
+        {section?.example && <div className="lesson-example"><strong>Voorbeeld om te onthouden</strong><p>{section.example}</p></div>}
+      </div>
+      <div className="lesson-stage-foot">
+        <span><BookOpen size={15}/> Bekijk de uitleg en het voorbeeld. Ga verder wanneer je klaar bent.</span>
+        <button className="primary-btn" onClick={nextSection}>{sectionIndex + 1 === totalSections ? 'Les afronden' : 'Volgend onderdeel'} <ArrowRight size={16}/></button>
+      </div>
       {showStopConfirm && <div className="modal-backdrop" role="presentation"><section className="modal lesson-choice-modal" role="dialog" aria-modal="true" aria-labelledby="stop-lesson-title"><button className="modal-close" onClick={() => setShowStopConfirm(false)} aria-label="Sluiten"><X size={18}/></button><span className="panel-kicker">LES PAUZEREN</span><h2 id="stop-lesson-title">Wil je deze les stoppen?</h2><p>Je voortgang tot hier wordt opgeslagen. De volgende keer kun je verdergaan waar je gebleven was of opnieuw beginnen.</p><button className="primary-btn" onClick={stopLesson}><Save size={16}/> Stoppen en voortgang bewaren</button><button className="google-submit" onClick={() => setShowStopConfirm(false)}>Verder met de les</button></section></div>}
     </section>
   )
