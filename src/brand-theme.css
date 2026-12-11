@@ -1,0 +1,148 @@
+/* SlimLeren / Leervo — Warm Earth matte design system */
+:root {
+  color-scheme: light;
+  --earth-bg: #f3eee7;
+  --earth-panel: #fbf8f4;
+  --earth-surface: #ebe3da;
+  --earth-line: #ddd2c6;
+  --earth-ink: #342d28;
+  --earth-muted: #806f62;
+  --earth-accent: #806451;
+  --earth-accent-soft: #efe5dc;
+  --earth-secondary: #b58c70;
+}
+.app {
+  background: var(--earth-bg) !important;
+  color: var(--earth-ink) !important;
+  --ink: var(--earth-ink);
+  --muted: var(--earth-muted);
+  --line: var(--earth-line);
+  --panel: var(--earth-panel);
+  --surface: var(--earth-surface);
+  --accent: var(--earth-accent);
+  --accent-soft: var(--earth-accent-soft);
+  --lv-background: var(--earth-bg);
+  --lv-surface: var(--earth-panel);
+  --lv-text: var(--earth-ink);
+  --lv-text-muted: var(--earth-muted);
+  --lv-border: var(--earth-line);
+  --lv-accent-text: var(--earth-accent);
+  --lv-accent-soft: var(--earth-accent-soft);
+  --lv-accent-button: var(--earth-accent);
+  --lv-focus: var(--earth-accent);
+}
+.app[data-accent], .app.christmas-theme[data-accent] {
+  --accent: var(--earth-accent) !important;
+  --accent-soft: var(--earth-accent-soft) !important;
+  --lv-accent-text: var(--earth-accent) !important;
+  --lv-accent-button: var(--earth-accent) !important;
+  --lv-accent-soft: var(--earth-accent-soft) !important;
+}
+.app, .app * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-image: none !important;
+  animation: none !important;
+}
+.app .sidebar, .app .topbar, .app .mobile-bottom-nav,
+.app .panel, .app .stat-card, .app .subject-card, .app .game-card,
+.app .profile, .app .modal, .app .dropdown, .app .search-box,
+.app .soft-btn, .app .admin-lesson-section-card {
+  background-color: var(--earth-panel) !important;
+  border-color: var(--earth-line) !important;
+}
+.app .main, .app .content { background-color: var(--earth-bg) !important; }
+.app .welcome-banner {
+  background-color: #d9c8b5 !important;
+  color: var(--earth-ink) !important;
+  border: 1px solid #cbb8a4 !important;
+}
+.app .welcome-banner h2, .app .welcome-banner h2 em,
+.app .welcome-banner p, .app .banner-tag { color: var(--earth-ink) !important; }
+.app .banner-art, .app .christmas-scene, .app canvas { display: none !important; }
+.app .primary-btn, .app .banner-btn, .app[data-accent] .primary-btn,
+.app[data-accent] .banner-btn, .app.christmas-theme .primary-btn {
+  background: var(--earth-accent) !important;
+  border: 1px solid var(--earth-accent) !important;
+  color: #fffaf5 !important;
+  box-shadow: none !important;
+}
+.app .soft-btn, .app .icon-btn, .app .nav-item, .app .game-card,
+.app .quiz-options button, .app .modal-close {
+  box-shadow: none !important;
+}
+.app .nav-item.active, .app .mobile-bottom-nav button.active,
+.app .plan-status, .app .tip-box, .app .task-label {
+  background: var(--earth-accent-soft) !important;
+  color: var(--earth-accent) !important;
+}
+.app .nav-item.active svg, .app .eyebrow, .app .panel-link,
+.app .text-btn, .app .game-play { color: var(--earth-accent) !important; }
+.app .avatar, .app .brand-mark, .app .icon-tile, .app .stat-icon,
+.app .subject-emoji, .app .task-icon, .app .streak-icon,
+.app .game-art, .app .game-xp, .app .tip-box {
+  background: var(--earth-accent-soft) !important;
+  color: var(--earth-accent) !important;
+}
+.app .orange, .app .purple, .app .violet, .app .green, .app .blue,
+.app .mint, .app .peach, .app .lavender {
+  background: var(--earth-accent-soft) !important;
+  color: var(--earth-accent) !important;
+}
+.app .progress-track { background: var(--earth-surface) !important; }
+.app .progress-track > div, .app .study-progress > div {
+  background: var(--earth-secondary) !important;
+}
+.app .streak-card { background: var(--earth-accent-soft) !important; }
+.app .streak-card strong, .app .streak-card small { color: var(--earth-ink) !important; }
+.app .footer, .app .sidebar-foot { color: var(--earth-muted) !important; }
+.app .toast { background: var(--earth-ink) !important; color: #fffaf5 !important; }
+.app button, .app a, .app input, .app select, .app textarea {
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease !important;
+}
+.app button:hover, .app a:hover, .app .game-card:hover {
+  transform: none !important;
+}
+.app :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--earth-secondary) !important;
+  outline-offset: 2px;
+}
+.app.dark {
+  color-scheme: dark;
+  --earth-bg: #28221e;
+  --earth-panel: #342d28;
+  --earth-surface: #40372f;
+  --earth-line: #51463e;
+  --earth-ink: #f3eee7;
+  --earth-muted: #c1afa0;
+  --earth-accent: #c4a48b;
+  --earth-accent-soft: #45382f;
+  --earth-secondary: #b58c70;
+  background: var(--earth-bg) !important;
+}
+.app.dark .sidebar, .app.dark .topbar, .app.dark .mobile-bottom-nav,
+.app.dark .panel, .app.dark .stat-card, .app.dark .subject-card,
+.app.dark .game-card, .app.dark .profile, .app.dark .modal,
+.app.dark .dropdown, .app.dark .search-box {
+  background-color: var(--earth-panel) !important;
+  border-color: var(--earth-line) !important;
+}
+.app.dark .welcome-banner { background-color: #493a30 !important; border-color: #5b493d !important; }
+.app.dark .welcome-banner h2, .app.dark .welcome-banner h2 em,
+.app.dark .welcome-banner p, .app.dark .banner-tag { color: var(--earth-ink) !important; }
+.app.dark .primary-btn, .app.dark .banner-btn {
+  background: #806451 !important; border-color: #806451 !important; color: #fffaf5 !important;
+}
+.app.dark .nav-item.active, .app.dark .mobile-bottom-nav button.active,
+.app.dark .tip-box, .app.dark .plan-status { background: var(--earth-accent-soft) !important; color: var(--earth-ink) !important; }
+.app.dark .avatar, .app.dark .brand-mark, .app.dark .icon-tile,
+.app.dark .stat-icon, .app.dark .subject-emoji, .app.dark .task-icon,
+.app.dark .streak-icon, .app.dark .game-art, .app.dark .game-xp {
+  background: var(--earth-accent-soft) !important; color: var(--earth-ink) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app, .app * { transition: none !important; }
+}

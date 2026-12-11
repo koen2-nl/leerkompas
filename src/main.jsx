@@ -3,4 +3,5 @@ import { createRoot } from 'react-dom/client'
 import AuthGate from './auth/AuthGate.jsx'
 import './styles.css'
 import './tokens.css'
+import './brand-theme.css'
 createRoot(document.getElementById('root')).render(<React.StrictMode><AuthGate /></React.StrictMode>)
